@@ -636,4 +636,8 @@ with gr.Blocks(title="AI Backing Vocal Generator", **BLOCKS_KWARGS) as demo:
             gr.HTML(INFO_HTML)
 
 if __name__ == "__main__":
-    demo.launch(**LAUNCH_KWARGS)
+    demo.launch(
+        server_name="0.0.0.0",
+        server_port=int(os.environ.get("PORT", 7860)),
+        **LAUNCH_KWARGS,
+    )
