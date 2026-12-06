@@ -1,0 +1,6 @@
+gradio
+pyyaml
+music21
+librosa
+numpy
+soundfile
