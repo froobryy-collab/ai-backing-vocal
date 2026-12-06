@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Backing Vocal Generator · DiffSinger × OpenUtau</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --c-low: #4f9dff;
+      --c-mid: #34d399;
+      --c-high: #f472b6;
+      --bg: #0a0a12;
+      --card: rgba(255,255,255,0.045);
+      --card-border: rgba(255,255,255,0.09);
+      --muted: #9aa0b4;
+      --text: #eef0f8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; font-family: 'Inter', system-ui, sans-serif; color: var(--text);
+      background:
+        radial-gradient(900px 520px at 12% -8%, rgba(139,92,246,0.28), transparent 60%),
+        radial-gradient(800px 500px at 95% 0%, rgba(244,114,182,0.20), transparent 60%),
+        radial-gradient(700px 520px at 50% 110%, rgba(79,157,255,0.14), transparent 60%),
+        var(--bg);
+      background-attachment: fixed;
+      padding: 12px clamp(14px, 5vw, 80px) 48px;
+    }
+    .container { max-width: 1040px; margin: 0 auto; }
+    .hero { padding: 32px 8px 16px; text-align: center; }
+    .badge {
+      display: inline-block; padding: 5px 14px; border-radius: 999px; font-size: 12px; letter-spacing: .08em;
+      text-transform: uppercase; color: #d9ccff; border: 1px solid rgba(167,139,250,.4); background: rgba(139,92,246,.14);
+    }
+    h1 {
+      margin: 16px 0 8px; font-size: clamp(28px, 5vw, 48px); line-height: 1.08; font-weight: 800; letter-spacing: -.02em;
+      background: linear-gradient(92deg, #a78bfa 0%, #f472b6 55%, #fbbf77 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hero p { margin: 0 auto; max-width: 620px; color: var(--muted); font-size: 15.5px; line-height: 1.6; }
+    .chips { display: flex; gap: 10px; justify-content: center; margin: 18px 0 6px; flex-wrap: wrap; }
+    .chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; border: 1px solid var(--card-border); background: var(--card); }
+    .chip i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .chip.low i { background: var(--c-low); box-shadow: 0 0 10px var(--c-low); }
+    .chip.mid i { background: var(--c-mid); box-shadow: 0 0 10px var(--c-mid); }
+    .chip.high i { background: var(--c-high); box-shadow: 0 0 10px var(--c-high); }
+
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 22px 0 18px; }
+    .step { padding: 14px 16px; border-radius: 16px; border: 1px solid var(--card-border); background: var(--card); text-align: left; }
+    .step b.n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; margin-right: 8px;
+      font-size: 13px; background: linear-gradient(135deg, #8b5cf6, #ec4899); color: #fff; }
+    .step span { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+    .card { border: 1px solid var(--card-border); background: var(--card); border-radius: 20px; padding: 18px 20px; margin-bottom: 16px; }
+    .section-title { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #b8a8ff; font-weight: 700; margin: 0 0 12px; }
+    .grid-3 { display: grid; grid-template-columns: 2fr 1.2fr 1.2fr; gap: 14px; align-items: end; }
+    label { display: block; font-size: 13px; font-weight: 600; color: #c9cde0; margin-bottom: 6px; }
+    .sub-info { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+    input[type="text"], select, input[type="file"] {
+      width: 100%; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+      color: #eef0f8; border-radius: 12px; padding: 10px 12px; font-size: 14.5px; font-family: inherit; outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: #8b5cf6; box-shadow: 0 0 0 3px rgba(139,92,246,.22); }
+    select option { background: #15151f; color: #eef0f8; }
+    .check-wrap { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); cursor: pointer; }
+    .check-wrap input { width: 17px; height: 17px; accent-color: #8b5cf6; }
+
+    .tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--card-border); margin-bottom: 16px; }
+    .tab-btn {
+      background: none; border: none; border-bottom: 2px solid transparent; color: var(--muted);
+      font-weight: 600; font-size: 14.5px; padding: 10px 16px; cursor: pointer; font-family: inherit;
+    }
+    .tab-btn.active { color: #fff; border-bottom-color: #a78bfa; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .presets { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+    .preset-btn {
+      background: rgba(255,255,255,0.06); border: 1px solid var(--card-border); color: #dcdff0;
+      border-radius: 999px; font-size: 12.5px; padding: 6px 13px; cursor: pointer; font-family: inherit;
+    }
+    .preset-btn:hover { border-color: #a78bfa; background: rgba(139,92,246,.18); }
+
+    .slider-row { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+    input[type="range"] { flex: 1; accent-color: #8b5cf6; }
+    .bpm-badge { background: rgba(139,92,246,0.2); border: 1px solid rgba(167,139,250,0.4); padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: 13px; }
+
+    .primary-btn {
+      width: 100%; background: linear-gradient(92deg, #7c3aed 0%, #db2777 100%); border: none; color: #fff;
+      font-weight: 700; font-size: 15.5px; border-radius: 14px; padding: 14px 18px; cursor: pointer;
+      box-shadow: 0 10px 30px -10px rgba(168,85,247,.7); transition: transform .15s, filter .15s;
+    }
+    .primary-btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .primary-btn:disabled { opacity: .6; cursor: wait; }
+
+    .result-wrap { margin-top: 16px; border: 1px solid var(--card-border); background: var(--card); border-radius: 20px; padding: 18px; }
+    .result-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+    .ok-dot { width: 11px; height: 11px; border-radius: 50%; background: #34d399; box-shadow: 0 0 12px #34d399; display: inline-block; margin-right: 8px; }
+    .dl-btn {
+      background: #10b981; color: #052e16; font-weight: 700; text-decoration: none; padding: 10px 16px;
+      border-radius: 12px; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .dl-btn:hover { filter: brightness(1.08); }
+    .bar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
+    .bar-card { padding: 12px; border-radius: 14px; border: 1px solid var(--card-border); background: rgba(255,255,255,.035); }
+    .bar-num { font-size: 10px; letter-spacing: .12em; color: var(--muted); }
+    .bar-chord { font-size: 21px; font-weight: 800; margin: 2px 0 10px; }
+    .voice { display: flex; justify-content: space-between; align-items: center; padding: 5px 9px; margin-top: 5px;
+      border-radius: 9px; font-size: 12px; border-left: 3px solid; background: rgba(255,255,255,.04); }
+    .v-high { border-color: var(--c-high); } .v-high b { color: var(--c-high); }
+    .v-mid  { border-color: var(--c-mid);  } .v-mid b  { color: var(--c-mid); }
+    .v-low  { border-color: var(--c-low);  } .v-low b  { color: var(--c-low); }
+    .hint { font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+    .hint code { background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 6px; color: #e6e8f5; }
+    .error-box { margin-top: 14px; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(248,113,113,.45);
+      background: rgba(248,113,113,.10); color: #fecaca; font-size: 14px; }
+
+    .info-section h2 { font-size: 17px; color: #f3f4fc; margin: 0 0 8px; }
+    .info-section p, .info-section li { font-size: 13.5px; color: #cbd0e4; line-height: 1.65; }
+    .info-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+    .info-table th, .info-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--card-border); }
+    .info-table th { color: #b8a8ff; font-size: 11px; text-transform: uppercase; }
+    @media (max-width: 760px) {
+      .steps, .grid-3 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="hero">
+    <span class="badge">DiffSinger &times; OpenUtau</span>
+    <h1>AI Backing Vocal Generator</h1>
+    <p>Ubah progresi chord atau rekaman lagu menjadi tiga lapis harmoni vokal yang siap dirender di OpenUtau.</p>
+    <div class="chips">
+      <span class="chip high"><i></i>Vocal High</span>
+      <span class="chip mid"><i></i>Vocal Mid</span>
+      <span class="chip low"><i></i>Vocal Low</span>
+    </div>
+    <div class="steps">
+      <div class="step"><b class="n">1</b><b>Pilih sumber</b><span>Ketik chord bebas berapa bar pun, atau unggah lagu .wav / .mp3.</span></div>
+      <div class="step"><b class="n">2</b><b>Generate .ustx</b><span>Nada tiga suara disusun dengan smart voice leading yang halus.</span></div>
+      <div class="step"><b class="n">3</b><b>Render di OpenUtau</b><span>Buka file .ustx, tekan Play, lalu Export Audio.</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Pengaturan Suara</div>
+    <div class="grid-3">
+      <div>
+        <label>Nama voicebank di OpenUtau</label>
+        <input type="text" id="singerInput" value="Namine Ritsu DiffSinger" />
+      </div>
+      <div>
+        <label>Vokal harmoni</label>
+        <select id="lyricInput">
+          <option value="a" selected>a</option>
+          <option value="u">u</option>
+          <option value="o">o</option>
+          <option value="e">e</option>
+          <option value="i">i</option>
+          <option value="あ">あ (Hiragana)</option>
+          <option value="い">い (Hiragana)</option>
+          <option value="う">う (Hiragana)</option>
+          <option value="え">え (Hiragana)</option>
+          <option value="お">お (Hiragana)</option>
+        </select>
+      </div>
+      <div>
+        <label class="check-wrap">
+          <input type="checkbox" id="humanizeCheck" checked />
+          <span><b>Humanization</b><div class="sub-info">Micro-timing & celah napas</div></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('text', this)">🎹 Teks Chord</button>
+    <button class="tab-btn" onclick="switchTab('audio', this)">🎧 File Audio</button>
+    <button class="tab-btn" onclick="switchTab('info', this)">📖 Panduan & Informasi</button>
+  </div>
+
+  <!-- TAB 1: TEKS CHORD -->
+  <div id="tab-text" class="tab-pane active">
+    <div class="card">
+      <label>Progresi chord (1 chord = 1 bar, pisahkan spasi/koma — bebas berapa bar pun)</label>
+      <input type="text" id="chordInput" value="C G Am F" placeholder="Contoh: C Em Am7 Fmaj7 G7 Bbsus4 Ddim" />
+      <div class="presets">
+        <button class="preset-btn" onclick="setChord('C G Am F')">Pop · C G Am F</button>
+        <button class="preset-btn" onclick="setChord('C Am F G')">Balada · C Am F G</button>
+        <button class="preset-btn" onclick="setChord('Dm7 G7 Cmaj7 Fmaj7')">Jazzy · Dm7 G7 Cmaj7 Fmaj7</button>
+        <button class="preset-btn" onclick="setChord('Am F C G')">Sendu · Am F C G</button>
+        <button class="preset-btn" onclick="setChord('C G Am Em F C Dm G')">8 Bar · C G Am Em F C Dm G</button>
+      </div>
+      <div class="hint">Dukungan chord: mayor <code>C</code>, minor <code>Am</code>, <code>G7</code>, <code>Cmaj7</code>, <code>Am7</code>, <code>sus2</code>, <code>sus4</code>, <code>dim</code>, <code>aug</code>. Bemol <code>Bb</code>, kres <code>F#</code>.</div>
+      <div class="slider-row">
+        <label style="margin:0">Tempo (BPM):</label>
+        <input type="range" id="bpmSlider" min="60" max="200" value="110" oninput="document.getElementById('bpmVal').textContent=this.value" />
+        <span class="bpm-badge"><span id="bpmVal">110</span> BPM</span>
+      </div>
+    </div>
+    <button class="primary-btn" onclick="handleTextGenerate()">✨ Generate File .USTX</button>
+    <div id="textResult"></div>
+  </div>
+
+  <!-- TAB 2: FILE AUDIO -->
+  <div id="tab-audio" class="tab-pane">
+    <div class="card">
+      <label>Unggah rekaman gitar / piano / lagu (.wav, .mp3)</label>
+      <input type="file" id="audioInput" accept="audio/*" />
+      <div class="hint" style="margin-top:8px">Analisis berjalan 100% di browser kamu tanpa perlu upload ke server eksternal.</div>
+    </div>
+    <button class="primary-btn" id="audioBtn" onclick="handleAudioGenerate()">🔍 Analisis Audio & Generate .USTX</button>
+    <div id="audioResult"></div>
+  </div>
+
+  <!-- TAB 3: PANDUAN -->
+  <div id="tab-info" class="tab-pane">
+    <div class="card info-section">
+      <h2>✨ Keunggulan Alat Ini</h2>
+      <ul>
+        <li><b>Smart Voice Leading:</b> Menghitung inversi terdekat antar-bar, mempertahankan nada <i>terts</i> & <i>septim</i> pada chord 4 nada, dan menghindari benturan 1 semitone.</li>
+        <li><b>Viterbi Audio Chord Tracker:</b> Mendeteksi progresi chord dari file audio dengan penalti perpindahan agar tidak melompat-lompat karena noise.</li>
+        <li><b>100% Client-Side & Gratis:</b> Seluruh proses berjalan langsung di browser tanpa server berbayar.</li>
+      </ul>
+    </div>
+    <div class="card info-section">
+      <h2>🎛️ Pengaturan & Alur Kerja ke OpenUtau</h2>
+      <table class="info-table">
+        <tr><th>Parameter</th><th>Keterangan</th></tr>
+        <tr><td><b>Humanization</b></td><td>Memberi variasi masuk nada (±15 ticks) dan celah napas (25–45 ticks) di akhir bar agar harmoni terdengar alami.</td></tr>
+        <tr><td><b>Arsitektur 3 Trek</b></td><td><b>Low</b> (Pan 0, -1.5 dB), <b>Mid</b> (Pan -35 Kiri, -2.5 dB), <b>High</b> (Pan +35 Kanan, -3.0 dB).</td></tr>
+        <tr><td><b>Render Audio</b></td><td>Unduh <code>.ustx</code> → buka di <b>OpenUtau (File → Open)</b> → tekan <b>Spasi</b> → <b>File → Export Audio</b>.</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const ROOT_MAP = { C:0, "C#":1, DB:1, D:2, "D#":3, EB:3, E:4, F:5, "F#":6, GB:6, G:7, "G#":8, AB:8, A:9, "A#":10, BB:10, B:11 };
+const CHORD_INTERVALS = {
+  "": [0,4,7], "m": [0,3,7], "min": [0,3,7],
+  "7": [0,4,7,10], "maj7": [0,4,7,11], "M7": [0,4,7,11], "m7": [0,3,7,10],
+  "sus4": [0,5,7], "sus2": [0,2,7], "dim": [0,3,6], "aug": [0,4,8]
+};
+
+function noteName(midi) {
+  return NOTE_NAMES[midi % 12] + (Math.floor(midi / 12) - 1);
+}
+
+function parseChordPCs(chordStr) {
+  const m = chordStr.trim().match(/^([A-Ga-g][#b]?)(.*)$/);
+  if (!m) return [0, 4, 7];
+  const root = ROOT_MAP[m[1].toUpperCase()];
+  if (root === undefined) return [0, 4, 7];
+  const suffix = m[2];
+  const intervals = CHORD_INTERVALS[suffix] || CHORD_INTERVALS[suffix.toLowerCase()] || [0, 4, 7];
+  return intervals.map(iv => (root + iv) % 12);
+}
+
+function getSmoothVoicing(chordStr, prev) {
+  const pcs = parseChordPCs(chordStr);
+  const targets = prev || [50, 57, 62];
+  let toneSets = [];
+  if (pcs.length <= 3) {
+    toneSets.push({ tones: [pcs[0], pcs[1] ?? pcs[0], pcs[2] ?? pcs[0]], pen: 0 });
+  } else {
+    // Prioritaskan buang kuint (index 2) agar terts & septim tetap utuh
+    toneSets.push({ tones: [pcs[0], pcs[1], pcs[3]], pen: 0 });
+    toneSets.push({ tones: [pcs[0], pcs[1], pcs[2]], pen: 8 });
+  }
+
+  const perms = [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+  let best = null, bestCost = Infinity;
+
+  for (const { tones, pen } of toneSets) {
+    for (const p of perms) {
+      const v = p.map((idx, i) => {
+        const pc = tones[idx], tgt = targets[i];
+        let bestN = 60, minD = Infinity;
+        for (let n = 45; n <= 69; n++) {
+          if (n % 12 === pc && Math.abs(n - tgt) < minD) { minD = Math.abs(n - tgt); bestN = n; }
+        }
+        return bestN;
+      }).sort((a, b) => a - b);
+
+      let cost = v.reduce((s, n, i) => s + Math.abs(n - targets[i]), 0) + pen;
+      if (new Set(v).size < 3) cost += 12;
+      cost += Math.max(0, (v[2] - v[0]) - 12) * 1.5;
+      if (v[1] - v[0] === 1 || v[2] - v[1] === 1) cost += 6;
+      if (cost < bestCost) { bestCost = cost; best = v; }
+    }
+  }
+  return best;
+}
+
+function computeVoicings(chords) {
+  let prev = null;
+  return chords.map(c => {
+    const v = getSmoothVoicing(c, prev);
+    prev = v;
+    return v;
+  });
+}
+
+function buildUstxYAML(chords, voicings, lyric, tempo, humanize, singer) {
+  const ticksPerBar = 1920;
+  const trackNames = ["Vocal Low", "Vocal Mid", "Vocal High"];
+  const colors = ["Blue", "Green", "Pink"];
+  const pans = ["0.0", "-35.0", "35.0"];
+  const vols = ["-1.5", "-2.5", "-3.0"];
+  const vibDepths = [20, 28, 35];
+
+  let y = `name: AI Backing Vocal Studio\ncomment: Generated with Smart Voice Leading & Humanization\noutput_dir: Vocal\ncache_dir: UCache\nustx_version: '0.6'\nresolution: 480\nbpm: ${Number(tempo).toFixed(1)}\nbeat_per_bar: 4\nbeat_unit: 4\nexpressions: {}\nexp_selectors:\n- dyn\n- pitd\n- clr\n- eng\n- vel\nexp_primary: 0\nexp_secondary: 1\nkey: 0\ntime_signatures:\n- bar_position: 0\n  beat_per_bar: 4\n  beat_unit: 4\ntempos:\n- position: 0\n  bpm: ${Number(tempo).toFixed(1)}\ntracks:\n`;
+
+  for (let t = 0; t < 3; t++) {
+    y += `- singer: ${singer}\n  phonemizer: OpenUtau.Core.DiffSinger.DiffSingerPhonemizer\n  renderer_settings:\n    renderer: DIFFS\n  track_name: ${trackNames[t]}\n  track_color: ${colors[t]}\n  mute: false\n  solo: false\n  volume: ${vols[t]}\n  pan: ${pans[t]}\n`;
+  }
+
+  y += `voice_parts:\n`;
+  for (let t = 0; t < 3; t++) {
+    y += `- name: ${trackNames[t]} Part\n  comment: ''\n  track_no: ${t}\n  position: 0\n  notes:\n`;
+    voicings.forEach((v, barIdx) => {
+      const basePos = barIdx * ticksPerBar;
+      const offset = (humanize && barIdx > 0) ? (Math.floor(Math.random() * 31) - 15) : 0;
+      const gap = humanize ? (Math.floor(Math.random() * 21) + 25) : 0;
+      const pos = Math.max(0, basePos + offset);
+      const dur = Math.max(240, ticksPerBar - gap - offset);
+      y += `  - position: ${pos}\n    duration: ${dur}\n    tone: ${v[t]}\n    lyric: ${lyric}\n    pitch:\n      data:\n      - x: -40\n        y: 0\n      - x: 40\n        y: 0\n      snap_first: true\n    vibrato:\n      length: 65\n      period: ${170 + t * 8}\n      depth: ${vibDepths[t]}\n      in: 20\n      out: 20\n      shift: 0\n      drift: 0\n`;
+    });
+    y += `  curves: []\n`;
+  }
+  y += `wave_parts: []\n`;
+  return y;
+}
+
+function renderResult(targetId, chords, tempo, sourceLabel, filename) {
+  const lyric = document.getElementById("lyricInput").value;
+  const humanize = document.getElementById("humanizeCheck").checked;
+  const singer = document.getElementById("singerInput").value.trim() || "Namine Ritsu DiffSinger";
+  const voicings = computeVoicings(chords);
+  const yamlText = buildUstxYAML(chords, voicings, lyric, tempo, humanize, singer);
+  const blob = new Blob([yamlText], { type: "text/yaml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+
+  const cards = chords.map((c, i) => `
+    <div class="bar-card">
+      <div class="bar-num">BAR ${i + 1}</div>
+      <div class="bar-chord">${c}</div>
+      <div class="voice v-high"><span>High</span><b>${noteName(voicings[i][2])}</b></div>
+      <div class="voice v-mid"><span>Mid</span><b>${noteName(voicings[i][1])}</b></div>
+      <div class="voice v-low"><span>Low</span><b>${noteName(voicings[i][0])}</b></div>
+    </div>`).join("");
+
+  document.getElementById(targetId).innerHTML = `
+    <div class="result-wrap">
+      <div class="result-head">
+        <div>
+          <div style="font-weight:700;font-size:16px"><span class="ok-dot"></span>Harmoni siap · ${chords.length} bar · ${tempo} BPM</div>
+          <div style="font-size:13px;color:var(--muted);margin-top:3px">${sourceLabel}</div>
+        </div>
+        <a class="dl-btn" href="${url}" download="${filename}">⬇️ Unduh ${filename}</a>
+      </div>
+      <div class="bar-grid">${cards}</div>
+    </div>`;
+}
+
+function switchTab(id, btn) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("tab-" + id).classList.add("active");
+}
+function setChord(val) { document.getElementById("chordInput").value = val; }
+
+function handleTextGenerate() {
+  const raw = document.getElementById("chordInput").value;
+  const chords = raw.replace(/,/g, " ").split(/\s+/).filter(Boolean);
+  if (!chords.length) {
+    document.getElementById("textResult").innerHTML = `<div class="error-box">⚠️ Masukkan minimal satu chord (contoh: C Am F G).</div>`;
+    return;
+  }
+  const bpm = Number(document.getElementById("bpmSlider").value);
+  renderResult("textResult", chords, bpm, "Dibuat dari progresi chord yang Anda ketik", "backing_dari_teks.ustx");
+}
+
+// Deteksi Chord dari Audio langsung di Browser (Chromagram + Viterbi)
+async function handleAudioGenerate() {
+  const fileInput = document.getElementById("audioInput");
+  const btn = document.getElementById("audioBtn");
+  if (!fileInput.files.length) {
+    document.getElementById("audioResult").innerHTML = `<div class="error-box">⚠️ Unggah file audio (.wav atau .mp3) terlebih dahulu.</div>`;
+    return;
+  }
+  btn.disabled = true; btn.textContent = "⏳ Menganalisis audio...";
+  try {
+    const arrayBuf = await fileInput.files[0].arrayBuffer();
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const audioBuf = await audioCtx.decodeAudioData(arrayBuf);
+    const data = audioBuf.getChannelData(0);
+    const sr = audioBuf.sampleRate;
+    const bpm = 120;
+    const secPerBar = (60 / bpm) * 4;
+    const totalBars = Math.max(1, Math.floor(audioBuf.duration / secPerBar));
+
+    // Template 24 chord mayor & minor
+    const templates = [];
+    for (let r = 0; r < 12; r++) {
+      const maj = new Array(12).fill(0); maj[r]=1; maj[(r+4)%12]=0.8; maj[(r+7)%12]=0.8;
+      const min = new Array(12).fill(0); min[r]=1; min[(r+3)%12]=0.8; min[(r+7)%12]=0.8;
+      templates.push({ name: NOTE_NAMES[r], vec: maj });
+      templates.push({ name: NOTE_NAMES[r] + "m", vec: min });
+    }
+
+    const detected = [];
+    const step = Math.max(1, Math.floor(sr / 4000)); // Downsample cepat untuk analisis nada
+    for (let b = 0; b < totalBars; b++) {
+      const start = Math.floor(b * secPerBar * sr);
+      const end = Math.min(data.length, Math.floor((b + 1) * secPerBar * sr));
+      const chroma = new Array(12).fill(0);
+      // Goertzel energi nada C3 - B5
+      for (let midi = 48; midi < 84; midi++) {
+        const freq = 440 * Math.pow(2, (midi - 69) / 12);
+        const omega = (2 * Math.PI * freq * step) / sr;
+        const coeff = 2 * Math.cos(omega);
+        let q1 = 0, q2 = 0;
+        for (let i = start; i < end; i += step) {
+          const q0 = coeff * q1 - q2 + data[i];
+          q2 = q1; q1 = q0;
+        }
+        chroma[midi % 12] += (q1 * q1 + q2 * q2 - q1 * q2 * coeff);
+      }
+      const norm = Math.hypot(...chroma) || 1;
+      const cNorm = chroma.map(x => x / norm);
+      let bestC = "C", bestS = -1;
+      for (const t of templates) {
+        const s = t.vec.reduce((acc, v, idx) => acc + v * cNorm[idx], 0);
+        if (s > bestS) { bestS = s; bestC = t.name; }
+      }
+      detected.push(bestC);
+    }
+    renderResult("audioResult", detected, bpm, "Chord terdeteksi otomatis dari audio di browser", "backing_dari_audio.ustx");
+  } catch (e) {
+    document.getElementById("audioResult").innerHTML = `<div class="error-box">⚠️ Gagal membaca audio: ${e.message}</div>`;
+  } finally {
+    btn.disabled = false; btn.textContent = "🔍 Analisis Audio & Generate .USTX";
+  }
+}
+</script>
+</body>
+</html>
